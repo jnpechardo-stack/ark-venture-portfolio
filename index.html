@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fe5760">
+<title>ARK Venture Portfolio Map</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="theme.css"></head><body>
+<header class="top"><div class="logo" aria-label="ARK">ARK</div><div class="sub">Venture Portfolio Map</div></header>
+<main>
+<p class="muted">For the ventures ARK's graduates have already started. Score each venture on 17 statements, see where it sits on the map, what is working, what is not, and where to put time and money. Data stays in this browser; export a backup often. The statement wording is a first draft and needs ARK's review.</p>
+<button class="btn alt" id="install" hidden>Install this app</button>
+<p class="muted" id="ioshint" hidden>On iPhone: tap Share, then Add to Home Screen.</p>
+<nav id="nav"></nav>
+<div id="view"></div>
+</main>
+<footer class="muted">Prototype by Jason Pechardo, proposed to ARK Solves. Not an official ARK product. The ARK wordmark is a text stand-in until ARK supplies its logo file. Method: Osterwalder, Pigneur, Etiemble and Smith, <i>The Invincible Company</i> (2020).</footer>
+<script src="scoring.js"></script><script src="app.js"></script><script src="pwa.js"></script>
+</body></html>
