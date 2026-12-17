@@ -1,7 +1,7 @@
 {
   "name": "ARK Venture Portfolio Map",
   "short_name": "ARK Ventures",
-  "description": "Score graduate ventures, see what is working, and decide where to put resources.",
+  "description": "Self-assessment and portfolio map for ARK graduate ventures. Data stays on the device.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
