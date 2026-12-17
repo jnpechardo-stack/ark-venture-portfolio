@@ -5,6 +5,9 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const safeUrl = (u) => (/^https?:\/\//i.test(String(u)) ? u : '');
 const QCOL = { rising_star: '#44702F', promising_concept: '#C08A2E', safe_play: '#33607F', niche: '#8F4423' };
 const QNAME = { rising_star: 'Rising Star', promising_concept: 'Promising Concept', safe_play: 'Safe Play', niche: 'Niche Opportunity' };
+// The language a group answered in (the questionnaire offers these four). Scores never depend on it.
+const LANG_NAME = { en: 'English', fil: 'Filipino', ceb: 'Bisaya', ilo: 'Ilokano' };
+let reportNames = false; // never saved: each report starts with venture names hidden
 let data = { version: 1, ventures: [] }, tab = 'map', current = null, loaded = false;
 let seen = null; // the stored text this window's data came from
 const STORE = 'ark-portfolio-data-v1', PREVIOUS = 'ark-portfolio-previous-v1', SETTINGS = 'ark-portfolio-settings-v1';
@@ -36,7 +39,7 @@ function compareAssessmentTime(a, b) {
 const isVer = (a) => Boolean(a && a.verified);
 const sameSlot = (a, b) => normName(a.by) === normName(b.by) && isVer(a) === isVer(b);
 const assessmentType = (a) => (a && a.verified ? 'verified' : a && a.selfSubmitted ? 'self-reported' : 'other');
-const typeLabel = (a) => (a && a.verified ? 'Checked by ARK' : a && a.selfSubmitted ? 'Self-reported' : 'Other');
+const typeLabel = (a) => (a && a.verified ? 'Checked by ARK' : a && a.selfSubmitted ? 'Self-reported' : 'Other') + (a && a.paper ? ', on paper' : '') + (a && a.lang && a.lang !== 'en' ? ', in ' + LANG_NAME[a.lang] : '');
 function matchScoreFilter(a) {
   const sf = $('#scoreFilter') ? $('#scoreFilter').value : 'all';
   if (sf === 'self') return Boolean(a && a.selfSubmitted) && !isVer(a);
@@ -133,6 +136,8 @@ function cleanAssessment(a) {
   if (a.note !== undefined) out.note = text(a.note, 5000);
   if (a.selfSubmitted === true) out.selfSubmitted = true;
   if (a.verified === true) out.verified = true;
+  if (a.paper === true) out.paper = true;
+  if (typeof a.lang === 'string' && Object.prototype.hasOwnProperty.call(LANG_NAME, a.lang)) out.lang = a.lang;
   if (validIsoTs(a.submittedAt)) out.submittedAt = validIsoTs(a.submittedAt);
   return out;
 }
@@ -194,9 +199,48 @@ function summarizeAssessments(list, mode) {
   if (!list.length) return null;
   if (mode === 'latest') list = [list.reduce((m, x) => (compareAssessmentTime(x.a, m.a) >= 0 ? x : m))];
   const rr = list.reduce((s, x) => s + x.r.rr, 0) / list.length, ov = list.reduce((s, x) => s + x.r.ov, 0) / list.length;
-  const ob = E.ovBand(ov), rb = E.rrBand(rr);
-  const q = ob === 'high' ? (rb === 'high' ? 'rising_star' : 'promising_concept') : (rb === 'high' ? 'safe_play' : 'niche');
-  return { rr, ov, q, n: list.length };
+  return { rr, ov, q: quadOf(rr, ov), n: list.length };
+}
+function quadOf(rr, ov) { const ob = E.ovBand(ov), rb = E.rrBand(rr); return ob === 'high' ? (rb === 'high' ? 'rising_star' : 'promising_concept') : (rb === 'high' ? 'safe_play' : 'niche'); }
+
+// ---- Progress over time ----
+// Every placed scoring of a venture, one point per date (averaged when several people scored that day), oldest first.
+// Uses current assessments and the earlier versions kept in history; for one person on one date the newest version counts.
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+function scorings(v, keep = () => true) {
+  const slot = new Map(), key = (a) => normName(a.by) + '|' + isVer(a) + '|' + a.date;
+  for (const a of v.history || []) if (keep(a)) { const k = key(a), old = slot.get(k); if (!old || compareAssessmentTime(a, old) >= 0) slot.set(k, a); }
+  for (const a of v.assessments) if (keep(a)) slot.set(key(a), a);
+  const byDate = new Map();
+  for (const a of slot.values()) {
+    const r = E.readiness(a.scores);
+    if (!r.quadrant || !DATE_RE.test(a.date)) continue;
+    if (!byDate.has(a.date)) byDate.set(a.date, []);
+    byDate.get(a.date).push(r);
+  }
+  return [...byDate.entries()].sort((x, y) => (x[0] < y[0] ? -1 : 1)).map(([date, rs]) => {
+    const rr = rs.reduce((s, r) => s + r.rr, 0) / rs.length, ov = rs.reduce((s, r) => s + r.ov, 0) / rs.length;
+    return { date, rr, ov, q: quadOf(rr, ov), n: rs.length };
+  });
+}
+// Up or down the map: Niche is lowest, Rising Star highest; Promising Concept and Safe Play sit level.
+const QRANK = { niche: 0, safe_play: 1, promising_concept: 1, rising_star: 2 };
+function moveOf(from, to) {
+  if (!from) return { k: 'first', text: 'first scoring' };
+  if (from.q === to.q) return { k: 'same', text: 'same quadrant' };
+  const d = QRANK[to.q] - QRANK[from.q], path = `${QNAME[from.q]} → ${QNAME[to.q]}`;
+  return d > 0 ? { k: 'up', text: 'up a quadrant (' + path + ')' } : d < 0 ? { k: 'down', text: 'down a quadrant (' + path + ')' } : { k: 'across', text: 'across (' + path + ')' };
+}
+const signed = (n, dp = 0) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n).toFixed(dp);
+function addMonths(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number), last = new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + n, Math.min(d, last))).toISOString().slice(0, 10);
+}
+const today = () => new Date().toISOString().slice(0, 10);
+// The scoring before a venture's current stance (bestAssessment), for "moved since last scoring".
+function sinceLast(v, b) {
+  const prev = scorings(v).filter((p) => p.date < b.a.date).pop() || null;
+  return moveOf(prev, { q: b.r.quadrant });
 }
 // Venture result, honouring the person filter, scores filter, and average/latest mode.
 function result(v) {
@@ -211,44 +255,72 @@ function verifiedResult(v) {
 }
 const mine = (v) => { const who = $('#who').value; return !who || v.members.some((n) => normName(n) === normName(who)) || v.assessments.some((a) => normName(a.by) === normName(who)); };
 
-function renderMap() {
-  if (!data.ventures.length) {
-    $('#chartwrap').innerHTML = '<div class="panel"><h2>No ventures yet</h2><p>Restore a backup, import submissions from groups, or add a venture.</p><p class="actions"><button type="button" class="primary" data-go="import">Import or restore</button><button type="button" data-go="score">Add a venture</button></p></div>';
-    $('#legend').innerHTML = '';
-    return;
-  }
-  const small = window.innerWidth < 700;
+// One chart for the Map tab and the funder report. pts: { id, name, num, rr, ov, q, title, from }; from (optional) draws a movement arrow.
+function chartSvg(pts, { small, numbers, aria = 'Portfolio map' }) {
   const W = small ? 360 : 760, H = small ? 420 : 520, m = small ? { l: 36, r: 12, t: 12, b: 38 } : { l: 50, r: 20, t: 20, b: 44 };
   const x = (rr) => m.l + (rr / 130) * (W - m.l - m.r), y = (ov) => H - m.b - (ov / 10) * (H - m.t - m.b);
-  const pts = data.ventures.filter(mine).map((v) => ({ v, r: result(v) })).filter((p) => p.r);
-  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Portfolio map">`;
+  const R = small || numbers ? 10 : 8, f1 = (n) => n.toFixed(1);
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">`;
   s += `<rect x="${x(85)}" y="${y(10)}" width="${x(130) - x(85)}" height="${y(7) - y(10)}" fill="${QCOL.rising_star}" opacity=".08"/>`;
   s += `<line x1="${x(85)}" x2="${x(85)}" y1="${y(0)}" y2="${y(10)}" stroke="currentColor" stroke-dasharray="4" opacity=".4"/><line x1="${x(0)}" x2="${x(130)}" y1="${y(7)}" y2="${y(7)}" stroke="currentColor" stroke-dasharray="4" opacity=".4"/>`;
   s += `<text class="q" x="${x(2)}" y="${y(9.6)}">Promising Concept</text><text class="q" x="${x(128)}" y="${y(9.6)}" text-anchor="end">Rising Star</text><text class="q" x="${x(2)}" y="${y(0.4)}">Niche Opportunity</text><text class="q" x="${x(128)}" y="${y(0.4)}" text-anchor="end">Safe Play</text>`;
   for (let i = 0; i <= 130; i += small ? 20 : 10) s += `<text x="${x(i)}" y="${H - m.b + 16}" text-anchor="middle">${i}</text>`;
   for (let i = 0; i <= 10; i += 2) s += `<text x="${m.l - 8}" y="${y(i) + 4}" text-anchor="end">${i}</text>`;
   s += `<text x="${(m.l + W - m.r) / 2}" y="${H - 6}" text-anchor="middle">Evidence (0–130) →</text><text transform="rotate(-90)" x="${-(H - m.b) / 2}" y="11" text-anchor="middle">Size of the prize (0–10) →</text>`;
-  // Phones get numbered dots with the names listed underneath; wider screens label each dot.
+  // Movement arrows first, so the dots sit on top: a dashed ring where the venture was, an arrow to where it is now.
+  for (const p of pts) {
+    if (!p.from) continue;
+    const x0 = x(p.from.rr), y0 = y(p.from.ov), x1 = x(p.rr), y1 = y(p.ov), len = Math.hypot(x1 - x0, y1 - y0);
+    s += `<g class="move" data-move="${esc(p.id)}"><circle class="ghost" cx="${f1(x0)}" cy="${f1(y0)}" r="${R - 3}" fill="none" stroke="#1d2623" stroke-width="1.2" stroke-dasharray="2 2" opacity=".7"/>`;
+    if (len > R + 8) {
+      const ux = (x1 - x0) / len, uy = (y1 - y0) / len, ex = x1 - ux * (R + 2), ey = y1 - uy * (R + 2), sx = x0 + ux * (R - 3), sy = y0 + uy * (R - 3);
+      const hx = ex - ux * 8, hy = ey - uy * 8;
+      s += `<line class="arrow" x1="${f1(sx)}" y1="${f1(sy)}" x2="${f1(hx)}" y2="${f1(hy)}" stroke="#1d2623" stroke-width="1.6" opacity=".8"/><polygon class="arrowhead" points="${f1(ex)},${f1(ey)} ${f1(hx - uy * 4.5)},${f1(hy + ux * 4.5)} ${f1(hx + uy * 4.5)},${f1(hy - ux * 4.5)}" fill="#1d2623" opacity=".8"/>`;
+    }
+    s += '</g>';
+  }
+  // Phones (and the report) get numbered dots with the names listed underneath; wider screens label each dot.
   const placed = [];
-  pts.forEach(({ v, r }, i) => {
-    const title = `<title>${esc(v.name)}: evidence ${r.rr.toFixed(0)}, prize ${r.ov.toFixed(1)}, ${QNAME[r.q]} (${r.n} assessment${r.n > 1 ? 's' : ''})</title>`;
+  for (const p of pts) {
     let label;
-    if (small) label = `<text class="dotnum" x="${x(r.rr)}" y="${y(r.ov) + 3.5}" text-anchor="middle">${i + 1}</text>`;
-    else { let dy = 4; while (placed.some((q) => Math.abs(q.x - x(r.rr)) < 90 && Math.abs(q.y - (y(r.ov) + dy)) < 13)) dy += 13; placed.push({ x: x(r.rr), y: y(r.ov) + dy }); const left = r.rr > 105; label = `<text x="${x(r.rr) + (left ? -11 : 11)}" y="${y(r.ov) + dy}" text-anchor="${left ? 'end' : 'start'}">${esc(v.name)}</text>`; }
-    s += `<g data-id="${esc(v.id)}"><circle class="dot" cx="${x(r.rr)}" cy="${y(r.ov)}" r="${small ? 10 : 8}" fill="${QCOL[r.q]}">${title}</circle>${label}</g>`;
+    if (small || numbers) label = `<text class="dotnum" x="${x(p.rr)}" y="${y(p.ov) + 3.5}" text-anchor="middle">${p.num}</text>`;
+    else { let dy = 4; while (placed.some((q) => Math.abs(q.x - x(p.rr)) < 90 && Math.abs(q.y - (y(p.ov) + dy)) < 13)) dy += 13; placed.push({ x: x(p.rr), y: y(p.ov) + dy }); const left = p.rr > 105; label = `<text x="${x(p.rr) + (left ? -11 : 11)}" y="${y(p.ov) + dy}" text-anchor="${left ? 'end' : 'start'}">${esc(p.name)}</text>`; }
+    s += `<g data-id="${esc(p.id)}"><circle class="dot" cx="${x(p.rr)}" cy="${y(p.ov)}" r="${R}" fill="${QCOL[p.q]}"><title>${esc(p.title)}</title></circle>${label}</g>`;
+  }
+  return { svg: s + '</svg>', W, H };
+}
+function renderMap() {
+  if (!data.ventures.length) {
+    $('#chartwrap').innerHTML = '<div class="panel"><h2>No ventures yet</h2><p>Restore a backup, import submissions from groups, or add a venture.</p><p class="actions"><button type="button" class="primary" data-go="import">Import or restore</button><button type="button" data-go="score">Add a venture</button></p></div>';
+    $('#legend').innerHTML = '';
+    return;
+  }
+  const small = window.innerWidth < 700, move = $('#move').value, who = $('#who').value;
+  const keep = (a) => (!who || normName(a.by) === normName(who)) && matchScoreFilter(a);
+  const pts = data.ventures.filter(mine).map((v) => ({ v, r: result(v) })).filter((p) => p.r).map(({ v, r }, i) => {
+    const tl = move === 'off' ? [] : scorings(v, keep), from = tl.length >= 2 ? (move === 'first' ? tl[0] : tl[tl.length - 2]) : null;
+    // With movement on, a moving venture's dot sits at its latest scoring, so the arrow shows where it is now.
+    if (from) { const last = tl[tl.length - 1]; r = { ...r, rr: last.rr, ov: last.ov, q: last.q }; }
+    return { v, r, id: v.id, name: v.name, num: i + 1, rr: r.rr, ov: r.ov, q: r.q, from, mv: from ? moveOf(from, r) : null,
+      title: `${v.name}: evidence ${r.rr.toFixed(0)}, prize ${r.ov.toFixed(1)}, ${QNAME[r.q]} (${r.n} assessment${r.n > 1 ? 's' : ''})` + (from ? `; since ${from.date}: ${moveOf(from, r).text}` : '') };
   });
-  $('#chartwrap').innerHTML = s + '</svg>';
-  const unscored = data.ventures.filter(mine).length - pts.length;
+  const { svg, W, H } = chartSvg(pts, { small });
+  $('#chartwrap').innerHTML = svg;
+  const unscored = data.ventures.filter(mine).length - pts.length, moved = pts.filter((p) => p.from).length;
   $('#legend').innerHTML = `<h2 class="section-title">${pts.length} on the map</h2>` + Object.keys(QNAME).map((q) => `<div><span class="q-${q}">●</span> ${QNAME[q]}: ${pts.filter((p) => p.r.q === q).length}</div>`).join('') +
-    (small && pts.length ? `<ol class="maplist">${pts.map((p) => `<li><button type="button" data-open="${esc(p.v.id)}">${esc(p.v.name)}</button></li>`).join('')}</ol>` : '') +
+    (move !== 'off' ? `<p class="small">Arrows: ${moved} venture${moved === 1 ? '' : 's'} with two or more scoring dates. Each runs from the ${move === 'first' ? 'first' : 'previous'} scoring date (dashed ring) to where the dot is now.</p>` : '') +
+    (small && pts.length ? `<ol class="maplist">${pts.map((p) => `<li><button type="button" data-open="${esc(p.v.id)}">${esc(p.v.name)}</button>${p.mv ? ` <span class="small mv-${p.mv.k}">${esc(p.mv.k === 'same' ? 'same quadrant' : p.mv.k)}</span>` : ''}</li>`).join('')}</ol>` : '') +
     `<p><button id="svgdl" type="button">Download map (SVG)</button></p><p class="muted small">${unscored} not yet fully scored (need the size of the prize and all 13 Desirability, Viability, Feasibility and Adaptability items). Tap a dot to open it.</p>`;
-  $('#svgdl').onclick = () => { const svg = $('#chartwrap svg').cloneNode(true); svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); svg.setAttribute('width', W); svg.setAttribute('height', H);
-    // The saved picture carries its own colours as attributes, so it looks right outside the app.
-    svg.querySelectorAll('text').forEach((t) => { t.setAttribute('font-family', 'Georgia, serif'); t.setAttribute('font-size', t.classList.contains('q') ? '13' : '11'); t.setAttribute('fill', t.classList.contains('dotnum') ? '#fff' : '#3E2A20'); });
-    svg.querySelectorAll('line').forEach((l) => l.setAttribute('stroke', '#3E2A20'));
-    const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); bg.setAttribute('width', '100%'); bg.setAttribute('height', '100%'); bg.setAttribute('fill', '#FBF5EC'); svg.insertBefore(bg, svg.firstChild);
-    downloadText(new XMLSerializer().serializeToString(svg), 'portfolio-map.svg', 'image/svg+xml'); };
+  $('#svgdl').onclick = () => downloadSvg($('#chartwrap svg'), W, H);
   $('#chartwrap').querySelectorAll('g[data-id]').forEach((g) => g.addEventListener('click', () => { current = g.dataset.id; go('score'); }));
+}
+function downloadSvg(node, W, H) {
+  const svg = node.cloneNode(true); svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); svg.setAttribute('width', W); svg.setAttribute('height', H);
+  // The saved picture carries its own colours as attributes, so it looks right outside the app.
+  svg.querySelectorAll('text').forEach((t) => { t.setAttribute('font-family', 'Georgia, serif'); t.setAttribute('font-size', t.classList.contains('q') ? '13' : '11'); t.setAttribute('fill', t.classList.contains('dotnum') ? '#fff' : '#3E2A20'); });
+  svg.querySelectorAll('line').forEach((l) => l.setAttribute('stroke', '#3E2A20'));
+  const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); bg.setAttribute('width', '100%'); bg.setAttribute('height', '100%'); bg.setAttribute('fill', '#FBF5EC'); svg.insertBefore(bg, svg.firstChild);
+  downloadText(new XMLSerializer().serializeToString(svg), 'portfolio-map.svg', 'image/svg+xml');
 }
 
 function renderMembers() {
@@ -289,7 +361,17 @@ function keepOrigin(v, a) {
   const old = v.assessments.find((x) => sameSlot(x, a));
   if (!old) return;
   if (old.email) a.email = old.email;
+  if (old.lang && !a.lang) a.lang = old.lang;
   if (sameScores(old.scores, a.scores)) { if (old.selfSubmitted) a.selfSubmitted = true; if (old.submittedAt && old.date === a.date) a.submittedAt = old.submittedAt; }
+}
+// Scoring dates for one venture: where it sat each time and how it moved, plus when the next quarterly scoring is due.
+function historyTable(v) {
+  const tl = scorings(v);
+  if (!tl.length) return '';
+  const last = tl[tl.length - 1].date, due = addMonths(last, 3), late = due < today();
+  return `<h2 class="section-title">Progress over time</h2><div class="scroll"><table class="history"><tr><th>Date</th><th>Evidence</th><th>Prize</th><th>Quadrant</th><th>Change since last</th></tr>` +
+    tl.map((p, i) => { const prev = tl[i - 1], mv = moveOf(prev, p); return `<tr><td>${esc(p.date)}${p.n > 1 ? ` <span class="small muted">(${p.n} scorings)</span>` : ''}</td><td class="n">${p.rr.toFixed(0)}</td><td class="n">${p.ov.toFixed(1)}</td><td><span class="tag q-${p.q}">${QNAME[p.q]}</span></td><td>${prev ? `<span class="mv-${mv.k}">${esc(mv.text)}</span>; evidence ${signed(p.rr - prev.rr)}, prize ${signed(p.ov - prev.ov, 1)}` : 'first scoring'}</td></tr>`; }).join('') +
+    `</table></div><p class="small">Next scoring due: <b>${due}</b>${late ? ' <span class="mv-down">(overdue)</span>' : ''}, three months after the last one (${esc(last)}).</p>`;
 }
 function renderScore() {
   const el = $('#score');
@@ -302,8 +384,9 @@ function renderScore() {
     <div class="row"><label>Place <input id="vplace" maxlength="120" value="${esc(v.place)}"></label><label>Type <select id="vtype">${optList(CARD.lists.types, v.type)}</select></label><label>Stage <select id="vstage">${optList(CARD.lists.stages, v.stage)}</select></label><label>Member households <input id="vhh" type="number" min="0" value="${esc(v.households)}"></label></div>
     <p class="muted">ID: <b>${esc(v.id)}</b> ${safeUrl(v.source) ? '· <a target="_blank" rel="noopener" href="' + esc(safeUrl(v.source)) + '">source</a>' : ''}</p>
     <p class="actions"><button id="invite" type="button" class="primary">Copy invite link for this venture</button><button id="delV" type="button" class="danger">Delete venture</button></p><div id="inviteMsg" class="small"></div>
+    ${historyTable(v)}
     <h2 class="section-title">Existing assessments</h2>${v.assessments.length ? '<div class="scroll"><table><tr><th>By</th><th>Type</th><th>Date</th><th>Evidence</th><th>Prize</th><th>Quadrant</th><th></th></tr>' + v.assessments.map((a, i) => { const r = E.readiness(a.scores); return `<tr><td>${esc(a.by)}</td><td>${esc(typeLabel(a))}</td><td>${esc(a.date)}</td><td class="n">${r.rr ?? '–'}</td><td class="n">${r.ov ?? '–'}</td><td>${esc(r.quadrantName || r.answered + '/17')}</td><td><button data-edit="${i}">Edit</button> <button data-del="${i}">Delete</button></td></tr>`; }).join('') + '</table></div>' : '<p class="muted">None yet.</p>'}
-    <h2 class="section-title">New or updated assessment</h2><div class="row"><label>Scored by <input id="by" list="names" placeholder="name of who scored"></label><label>Date <input id="date" type="date" value="${new Date().toISOString().slice(0, 10)}"></label><label class="inlinecheck"><input type="checkbox" id="verified"> Checked by ARK with the group</label></div>
+    <h2 class="section-title">New or updated assessment</h2><div class="row"><label>Scored by <input id="by" list="names" placeholder="name of who scored"></label><label>Date <input id="date" type="date" value="${new Date().toISOString().slice(0, 10)}"></label><label class="check"><input type="checkbox" id="verified"> Checked by ARK with the group</label><label class="check"><input type="checkbox" id="paper"> Source: paper (typed in from a paper scoresheet)</label></div>
     <div id="items"></div><div class="row"><textarea id="note" rows="3" placeholder="Evidence behind these scores"></textarea></div>
     <div id="live" class="card"></div><div class="row"><button id="saveA" type="button" class="primary">Save assessment</button><span class="muted">Saving with the same name updates that person's assessment (earlier version kept in history; ARK-checked and self-reported are kept separately).</span></div>${addForm()}`;
   wireAdd();
@@ -313,7 +396,7 @@ function renderScore() {
   $('#items').innerHTML = E.READINESS_ITEMS.map((it) => { const h = it.lens !== lens ? `<div class="lens">${esc(E.READINESS_LENSES[lens = it.lens].name)}</div>` : ''; return `${h}<div class="item"><span title="${esc(it.action)}">${it.code} ${esc(it.label)}</span><select aria-label="${it.code} score" data-s="${it.code}"><option value="">–</option>${[0, 2, 4, 6, 8, 10].map((n) => `<option>${n}</option>`).join('')}</select></div>`; }).join('');
   const read = () => { const sc = {}; $('#items').querySelectorAll('select').forEach((s) => { if (s.value !== '') sc[s.dataset.s] = Number(s.value); }); return sc; };
   const live = () => { const r = E.readiness(read()); $('#live').innerHTML = `<b>${r.answered}/17 scored</b> · evidence ${r.rr ?? '–'}/130 · prize ${r.ov ?? '–'} · <b>${esc(r.quadrantName || 'no quadrant yet')}</b>${r.gaps.length ? '<br><span class="muted">Evidence gaps: ' + r.gaps.map((g) => g.code + ' ' + esc(g.label)).join(', ') + '</span>' : ''}`; };
-  const fill = (a) => { $('#by').value = a ? a.by : ''; $('#date').value = a ? a.date : $('#date').value; $('#note').value = a ? a.note || '' : ''; $('#verified').checked = Boolean(a && a.verified); $('#items').querySelectorAll('select').forEach((s) => { s.value = a && a.scores[s.dataset.s] !== undefined ? a.scores[s.dataset.s] : ''; }); live(); };
+  const fill = (a) => { $('#by').value = a ? a.by : ''; $('#date').value = a ? a.date : $('#date').value; $('#note').value = a ? a.note || '' : ''; $('#verified').checked = Boolean(a && a.verified); $('#paper').checked = Boolean(a && a.paper); $('#items').querySelectorAll('select').forEach((s) => { s.value = a && a.scores[s.dataset.s] !== undefined ? a.scores[s.dataset.s] : ''; }); live(); };
   $('#items').addEventListener('change', live); live();
   $('#vsel').onchange = (e) => { current = e.target.value; renderScore(); };
   const setF = (id, k, n) => ($(id).onchange = (e) => { v[k] = cap(e.target.value, n); save(); });
@@ -325,6 +408,7 @@ function renderScore() {
     const by = $('#by').value.trim(); if (!by) return alert('Enter who scored this.');
     const a = { by, date: $('#date').value, scores: read(), note: $('#note').value.trim() };
     if ($('#verified').checked) a.verified = true;
+    if ($('#paper').checked) a.paper = true;
     keepOrigin(v, a);
     putAssessment(v, a, { isImport: false });
     addMember(v, by);
@@ -367,8 +451,8 @@ function renderInvest() {
     const g = groups[k], per = budget ? (budget * (Number(split[k]) || 0)) / tot / g.length : 0;
     h += `<h2 class="section-title">${STANCE[k][0]} <span class="tag q-${k}">${g.length} venture${g.length > 1 ? 's' : ''} · ${QNAME[k]}</span></h2><p>${esc(STANCE[k][1])}${budget ? ` Suggested: PHP ${Math.round(per).toLocaleString()} each.` : ''}</p><div class="grid">`;
     g.forEach(({ v, b }) => {
-      const r = b.r, strong = E.READINESS_ITEMS.filter((i) => i.lens !== 'OV' && i.lens !== 'SF' && r.items[i.code] >= 6).slice(0, 3).map((i) => i.label).join(', ');
-      h += `<div class="card"><h3><a href="#" data-open="${esc(v.id)}">${esc(v.name)}</a></h3><p class="small muted">${esc([v.place, v.type, v.households ? v.households + ' households' : ''].filter(Boolean).join(' · '))}</p><p class="small">Evidence ${r.rr}/130 · prize ${r.ov}/10 · scored by ${esc(b.a.by)}${isVer(b.a) ? ' (checked by ARK)' : ' (self-reported)'}.${strong ? ' Working: ' + esc(strong) + '.' : ''}</p>${r.gaps.length ? `<b>Push next:</b><ul>${r.gaps.slice(0, 3).map((x) => `<li>${esc(x.label)} (${x.score}): ${esc(ACT[x.code])}</li>`).join('')}</ul>` : '<p class="small">No weak evidence flagged.</p>'}</div>`;
+      const mv = sinceLast(v, b), r = b.r, strong = E.READINESS_ITEMS.filter((i) => i.lens !== 'OV' && i.lens !== 'SF' && r.items[i.code] >= 6).slice(0, 3).map((i) => i.label).join(', ');
+      h += `<div class="card"><h3><a href="#" data-open="${esc(v.id)}">${esc(v.name)}</a></h3><p class="small muted">${esc([v.place, v.type, v.households ? v.households + ' households' : ''].filter(Boolean).join(' · '))}</p><p class="small">Evidence ${r.rr}/130 · prize ${r.ov}/10 · scored by ${esc(b.a.by)}${isVer(b.a) ? ' (checked by ARK)' : ' (self-reported)'}.${strong ? ' Working: ' + esc(strong) + '.' : ''}</p><p class="small moved">Moved since last scoring: <span class="mv-${mv.k}">${esc(mv.text)}</span>. Next scoring due ${addMonths(b.a.date && DATE_RE.test(b.a.date) ? b.a.date : today(), 3)}.</p>${r.gaps.length ? `<b>Push next:</b><ul>${r.gaps.slice(0, 3).map((x) => `<li>${esc(x.label)} (${x.score}): ${esc(ACT[x.code])}</li>`).join('')}</ul>` : '<p class="small">No weak evidence flagged.</p>'}</div>`;
     });
     h += '</div>';
   });
@@ -381,6 +465,39 @@ function renderInvest() {
   el.querySelectorAll('[data-w]').forEach((i) => (i.onchange = () => { const cur = { ...split, [i.dataset.w]: Math.max(0, Math.min(100, Number(i.value) || 0)) }; setSetting('split', cur); renderInvest(); }));
 }
 
+// ---- One-page funder report: counts, the map, shared strengths and gaps, movement. Never names people;
+// venture names only when the tick box is on (default off: "Venture 1, 2…").
+function renderReport() {
+  const el = $('#report'), showNames = reportNames;
+  const m = data.ventures.map((v) => ({ v, b: bestAssessment(v) })).filter((x) => x.b);
+  const hh = data.ventures.reduce((t, v) => t + (Number(v.households) || 0), 0), hhOf = data.ventures.filter((v) => Number(v.households) > 0).length;
+  const checked = m.filter((x) => isVer(x.b.a)).length;
+  const pts = m.map(({ v, b }, i) => {
+    const prev = scorings(v).filter((p) => p.date < b.a.date).pop() || null, mv = moveOf(prev, { q: b.r.quadrant });
+    const name = showNames ? v.name : 'Venture ' + (i + 1);
+    return { id: 'r' + (i + 1), num: i + 1, name, rr: b.r.rr, ov: b.r.ov, q: b.r.quadrant, from: prev, mv, b, title: `${name}: evidence ${b.r.rr}, prize ${b.r.ov}, ${QNAME[b.r.quadrant]}` };
+  });
+  const count = (k) => pts.filter((p) => p.mv.k === k).length;
+  const codes = E.READINESS_ITEMS.filter((i) => i.lens !== 'OV' && i.lens !== 'SF');
+  const stats = codes.map((c) => { const vals = m.map((x) => x.b.r.items[c.code]).filter((x) => x !== null); return { c, avg: vals.reduce((a, b) => a + b, 0) / (vals.length || 1), weak: vals.filter((x) => x <= 4).length, strong: vals.filter((x) => x >= 6).length, n: vals.length }; });
+  const top = [...stats].filter((x) => x.strong > 0).sort((a, b) => b.strong - a.strong || b.avg - a.avg).slice(0, 3), gaps = [...stats].filter((x) => x.weak > 0).sort((a, b) => b.weak - a.weak || a.avg - b.avg).slice(0, 3);
+  const item = (x, k) => `<li><b>${x.c.code} ${esc(x.c.label)}</b>: average ${x.avg.toFixed(1)} of 10; ${k === 'strong' ? x.strong + ' of ' + x.n + ' ventures strong (6+)' : x.weak + ' of ' + x.n + ' ventures weak (4 or less)'}</li>`;
+  const date = new Date().toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' });
+  const chart = pts.length ? chartSvg(pts, { small: false, numbers: true, aria: 'Portfolio map for the funder report' }).svg : '<p class="muted">No venture is fully scored yet.</p>';
+  el.innerHTML = `<div class="noprint panel"><label class="check"><input type="checkbox" id="rnames"${showNames ? ' checked' : ''}> Show venture names (off: ventures are numbered, for sharing outside ARK)</label>
+      <p class="actions"><button id="rprint" type="button" class="primary">Print or save as PDF</button><button type="button" data-go="map">Back to the map</button></p><p class="small muted">The report never shows the names or contact details of group members or staff.</p></div>
+    <div class="paperhead"><span class="logotile"><img src="logo.svg" alt="ARK" width="74" height="30"></span><div><h1 class="rh1">Graduate ventures: portfolio summary</h1><p class="small">ARK Solves · ${esc(date)}</p></div></div>
+    <div class="kpis"><div><b>${data.ventures.length}</b>ventures listed</div><div><b>${hh.toLocaleString('en-PH')}</b>member households${hhOf < data.ventures.length ? ` <span class="small">(${hhOf} of ${data.ventures.length} ventures reported)</span>` : ''}</div><div><b>${pts.length}</b>fully scored, on the map</div><div><b>${checked}</b>checked by ARK, the rest self-reported</div></div>
+    <h2>Suggested stance</h2><ul class="stance">${Object.keys(STANCE).map((k) => `<li><b>${STANCE[k][0]}</b> (${QNAME[k]}): ${pts.filter((p) => p.q === k).length}</li>`).join('')}</ul>
+    <h2>The portfolio map</h2><div class="rmap">${chart}</div>
+    ${pts.length ? `<ol class="small rkey">${pts.map((p) => `<li>${esc(p.name)}: ${QNAME[p.q]}, evidence ${p.rr}/130, prize ${p.ov}/10; ${esc(p.mv.text)}</li>`).join('')}</ol>` : ''}
+    <div class="cols"><div><h2>Top 3 strengths across ventures</h2><ul>${top.length ? top.map((x) => item(x, 'strong')).join('') : '<li>No question is strong (6+) across ventures yet.</li>'}</ul></div><div><h2>Top 3 shared gaps</h2><ul>${gaps.length ? gaps.map((x) => item(x, 'weak')).join('') : '<li>No question is weak (4 or less) in any venture.</li>'}</ul></div></div>
+    <h2>Movement since the previous scoring</h2><p>${count('up')} up a quadrant, ${count('down')} down, ${count('across')} across, ${count('same')} in the same quadrant, ${count('first')} scored for the first time. ARK asks each group to score again every 3 months.</p>
+    <p class="small"><b>Method.</b> Adapted from the <i>Invincible Company</i> scorecard (Osterwalder, Pigneur, Etiemble &amp; Smith, 2020). Each venture is placed by the size of the prize for member families (0 to 10) and the evidence that it will work, from buyers, money, the group's ability to deliver and local conditions (0 to 130). Scores are self-reported by the groups unless checked by ARK (${checked} of ${pts.length}). Each venture uses its latest ARK-checked scoring, or else its latest.</p>`;
+  $('#rnames').onchange = (e) => { reportNames = e.target.checked; renderReport(); };
+  $('#rprint').onclick = () => window.print();
+}
+
 function csvCell(v) {
   let s = String(v ?? '');
   if (typeof v !== 'number' && /^(?:[\t\r]|\s*[=+\-@])/.test(s)) s = "'" + s;
@@ -388,8 +505,8 @@ function csvCell(v) {
 }
 function csv() {
   const codes = E.READINESS_ITEMS.map((i) => i.code);
-  const lines = [['venture_id', 'venture', 'place', 'type', 'stage', 'households', 'scored_by', 'date', ...codes, 'evidence', 'prize', 'quadrant', 'assessment_type'].join(',')];
-  for (const v of data.ventures) for (const a of v.assessments) { const r = E.readiness(a.scores); lines.push([v.id, v.name, v.place, v.type, v.stage, v.households, a.by, a.date, ...codes.map((c) => a.scores[c] ?? ''), r.rr ?? '', r.ov ?? '', r.quadrantName, assessmentType(a)].map(csvCell).join(',')); }
+  const lines = [['venture_id', 'venture', 'place', 'type', 'stage', 'households', 'scored_by', 'date', ...codes, 'evidence', 'prize', 'quadrant', 'assessment_type', 'source', 'language'].join(',')];
+  for (const v of data.ventures) for (const a of v.assessments) { const r = E.readiness(a.scores); lines.push([v.id, v.name, v.place, v.type, v.stage, v.households, a.by, a.date, ...codes.map((c) => a.scores[c] ?? ''), r.rr ?? '', r.ov ?? '', r.quadrantName, assessmentType(a), a.paper ? 'paper' : 'app', LANG_NAME[a.lang] || ''].map(csvCell).join(',')); }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })); a.download = 'ark-venture-assessments.csv'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
@@ -413,7 +530,8 @@ function cleanSubmission(o) {
   const limit = Date.now() + 2 * 86400000;
   if (Date.parse(date) > limit || (submittedAt && Date.parse(submittedAt) > limit)) throw new Error('dated in the future: ask the group to correct their device date and send it again');
   const coach = cap(o.member.coach, 120), note = cap(o.note, 1500);
-  return { venture, by, email: cap(o.member.contact, 120), co, scores, note: coach ? ('Coach: ' + coach + (note ? '. ' + note : '')).slice(0, 1700) : note, date, submittedAt };
+  const lang = typeof o.lang === 'string' && Object.prototype.hasOwnProperty.call(LANG_NAME, o.lang) ? o.lang : '';
+  return { venture, by, email: cap(o.member.contact, 120), co, scores, note: coach ? ('Coach: ' + coach + (note ? '. ' + note : '')).slice(0, 1700) : note, date, submittedAt, lang };
 }
 function nextNewId() {
   const max = data.ventures.reduce((m, x) => {
@@ -448,6 +566,7 @@ function mergeSubmission(c) {
   for (const n of [c.by, ...c.co]) if (addMember(v, n)) invAdded = true;
   const next = { by: c.by, email: c.email, date: c.date, scores: c.scores, note: c.note, selfSubmitted: true };
   if (c.submittedAt) next.submittedAt = c.submittedAt;
+  if (c.lang) { next.lang = c.lang; if (c.lang !== 'en') notes.push('answered in ' + LANG_NAME[c.lang]); }
   const status = putAssessment(v, next, { isImport: true });
   const r = E.readiness(c.scores);
   const tag = isNew ? 'NEW' : status === 'updated' ? 'UPDATED (earlier answers were kept)' : status === 'older' ? 'OLDER (kept the newer answers)' : status === 'unchanged' ? 'UNCHANGED' : 'ADDED';
@@ -558,14 +677,15 @@ function renderImport() {
   };
 }
 
-function go(t) { tab = t; document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t)); ['map', 'members', 'invest', 'score', 'table', 'import'].forEach((id) => ($('#' + id).hidden = id !== t)); render(); }
-function render() { $('#filters').hidden = tab === 'score' || tab === 'import' || tab === 'invest'; ({ map: renderMap, members: renderMembers, invest: renderInvest, score: renderScore, table: renderTable, import: renderImport })[tab](); }
+function go(t) { tab = t; document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t)); ['map', 'members', 'invest', 'score', 'table', 'import', 'report'].forEach((id) => ($('#' + id).hidden = id !== t)); document.body.classList.toggle('report-open', t === 'report'); render(); }
+function render() { $('#filters').hidden = tab === 'score' || tab === 'import' || tab === 'invest' || tab === 'report'; ({ map: renderMap, members: renderMembers, invest: renderInvest, score: renderScore, table: renderTable, import: renderImport, report: renderReport })[tab](); }
+$('#reportBtn').onclick = () => go('report');
 document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => go(b.dataset.tab)));
 document.addEventListener('click', (e) => {
   const a = e.target.closest('[data-open]'); if (a) { e.preventDefault(); current = a.dataset.open; go('score'); return; }
   const g = e.target.closest('button[data-go]'); if (g) go(g.dataset.go);
 });
-$('#who').onchange = $('#scoreFilter').onchange = $('#mode').onchange = render; $('#csv').onclick = csv;
+$('#who').onchange = $('#scoreFilter').onchange = $('#mode').onchange = $('#move').onchange = render; $('#csv').onclick = csv;
 let wasSmall = window.innerWidth < 700;
 window.addEventListener('resize', () => { const s = window.innerWidth < 700; if (s !== wasSmall) { wasSmall = s; if (tab === 'map') renderMap(); } });
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

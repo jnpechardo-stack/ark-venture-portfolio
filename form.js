@@ -2,51 +2,72 @@
 // Questionnaire. Answers stay in this browser; nothing is sent unless the person sends it.
 // Submissions go to this address (Jason's, until ARK names its own). Links cannot set or change it.
 const ARK_TO = 'jnpechardo@gmail.com';
-const E = window.Engine, $ = (s) => document.querySelector(s);
+const E = window.Engine, $ = (s) => document.querySelector(s), L = window.I18N, t = L.t, th = L.th;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const opt = (arr, blank) => (blank ? '<option value="">–</option>' : '') + arr.map((x) => `<option>${esc(x)}</option>`).join('');
-$('#f-type').innerHTML = opt(CARD.lists.types, true); $('#f-stage').innerHTML = opt(CARD.lists.stages, true);
-
-const HELP_FIELDS = [
-  ['#f-type', '#h-type', '#d-type', 'type', ''],
-  ['#f-stage', '#h-stage', '#d-stage', 'stage', '']
-];
-function buildOptionHelp() {
-  for (const [, , detId, key, prefix] of HELP_FIELDS) {
-    const det = $(detId), map = OPTION_HELP[key];
-    if (!det || !map) continue;
+// Option values stay the English words (what gets stored and sent); the text shown is in the chosen language.
+const LISTS = { type: CARD.lists.types, stage: CARD.lists.stages };
+const HELP_FIELDS = [['#f-type', '#h-type', '#d-type', 'type'], ['#f-stage', '#h-stage', '#d-stage', 'stage']];
+function buildOptions() {
+  for (const [selId, , detId, key] of HELP_FIELDS) {
+    const sel = $(selId), keep = sel.value;
+    sel.innerHTML = '<option value="">–</option>' + LISTS[key].map((v, i) => `<option value="${esc(v)}">${esc(t(key + '.' + i))}</option>`).join('');
+    sel.value = keep;
+    const det = $(detId); det.querySelectorAll('dl').forEach((d) => d.remove());
     const dl = document.createElement('dl');
-    for (const [k, desc] of Object.entries(map)) {
-      const dt = document.createElement('dt');
-      dt.textContent = prefix + k;
-      const dd = document.createElement('dd');
-      dd.textContent = desc;
+    LISTS[key].forEach((v, i) => {
+      const dt = document.createElement('dt'); dt.textContent = t(key + '.' + i);
+      const dd = document.createElement('dd'); dd.textContent = t(key + 'help.' + i);
       dl.append(dt, dd);
-    }
+    });
     det.append(dl);
   }
 }
 function updateOptionHints() {
   for (const [selId, hintId, , key] of HELP_FIELDS) {
-    const sel = $(selId), hint = $(hintId), map = OPTION_HELP[key];
-    if (!sel || !hint || !map) continue;
-    const v = sel.value;
-    hint.textContent = v && Object.prototype.hasOwnProperty.call(map, v) ? map[v] : '';
+    const i = LISTS[key].indexOf($(selId).value);
+    $(hintId).textContent = i >= 0 ? t(key + 'help.' + i) : '';
   }
 }
-buildOptionHelp();
 
-const ITEMS = E.READINESS_ITEMS, SCALE = Object.fromEntries(CARD.scale.map((s) => [s.n, s]));
+const ITEMS = E.READINESS_ITEMS, LEVELS = [0, 2, 4, 6, 8, 10];
 const ans = {};  // code -> number
-// ---- question screens ----
-let prevLens = '';
-$('#qs').innerHTML = ITEMS.map((it, i) => {
-  const c = CARD.items[it.code] || { title: it.label, text: it.label }, g = GUIDE.items[it.code];
-  const intro = it.lens !== prevLens ? `<div class="lensintro"><b>${esc(E.READINESS_LENSES[it.lens].name)}.</b> ${esc(GUIDE.lens[it.lens])}</div>` : ''; prevLens = it.lens;
-  const rr = !['SF', 'OV'].includes(it.lens);
-  return `<section class="step q" data-step="q${i}" data-code="${it.code}" hidden>${intro}<span class="chip">${esc(E.READINESS_LENSES[it.lens].name)} · ${it.code}</span><h2>${esc(c.title)}</h2><p class="stmt">${esc(c.text)}</p><p class="plain">In plain words: ${esc(g.plain)}</p>
-  <p class="hint">Pick the line that is true for you today. These are illustrations, not targets.</p><div class="ladder" role="radiogroup" aria-label="${esc(c.title)}">${[0, 2, 4, 6, 8, 10].map((n) => `<label class="opt"><input type="radio" name="${it.code}" value="${n}"><b>${n}</b><span><span class="nm">${esc(SCALE[n].name)}</span>${rr ? ` <span class="ds">· ${esc(SCALE[n].desc)}</span>` : ''}<br>${esc(g.ex[n])}</span></label>`).join('')}</div></section>`;
-}).join('');
+// ---- question screens (rebuilt when the language changes; answers are kept) ----
+function buildQuestions() {
+  let prevLens = '';
+  $('#qs').innerHTML = ITEMS.map((it, i) => {
+    const c = it.code, ln = t('lensname.' + it.lens);
+    const intro = it.lens !== prevLens ? `<div class="lensintro"><b>${esc(ln)}.</b> ${esc(t('lens.' + it.lens))}</div>` : ''; prevLens = it.lens;
+    const rr = !['SF', 'OV'].includes(it.lens);
+    return `<section class="step q" data-step="q${i}" data-code="${c}" hidden>${intro}<span class="chip">${esc(ln)} · ${c}</span><h2>${esc(t(c + '.title'))}</h2><p class="stmt">${esc(t(c + '.text'))}</p><p class="plain">${esc(t('q.plain'))} ${esc(t(c + '.plain'))}</p>
+  <p class="hint">${esc(t('q.pick'))}</p><div class="ladder" role="radiogroup" aria-label="${esc(t(c + '.title'))}">${LEVELS.map((n) => `<label class="opt${ans[c] === n ? ' sel' : ''}"><input type="radio" name="${c}" value="${n}"${ans[c] === n ? ' checked' : ''}><b>${n}</b><span><span class="nm">${esc(t('scale.' + n))}</span>${rr ? ` <span class="ds">· ${esc(t('scale.' + n + '.d'))}</span>` : ''}<br>${esc(t(c + '.' + n))}</span></label>`).join('')}</div></section>`;
+  }).join('');
+}
+// ---- language: picker on the first screen and in the top bar, remembered on this device ----
+function buildLangPickers() {
+  const cur = L.get();
+  $('#langbtns').innerHTML = L.LANGS.map((c) => `<button type="button" data-lang="${c}" lang="${c}" aria-pressed="${c === cur}"${c === cur ? ' class="on"' : ''}>${esc(L.name(c))}</button>`).join('');
+  $('#langsel').innerHTML = L.LANGS.map((c) => `<option value="${c}" lang="${c}"${c === cur ? ' selected' : ''}>${esc(L.name(c))}</option>`).join('');
+  const note = t('lang.draft'), ln = $('#langnote');
+  ln.hidden = !note; ln.textContent = note;
+}
+let draftKey = '';
+function setLanguage(code) {
+  if (!L.set(code)) return;
+  applyLanguage();
+  show(cur, { keepFocus: true });
+  update();
+}
+function applyLanguage() {
+  L.apply();
+  buildLangPickers(); buildOptions(); buildQuestions(); updateOptionHints();
+  $('#how').innerHTML = th('send.how', { to: ARK_TO });
+  $('#paperlink').href = 'paper.html#lang=' + L.get();
+  if (noStorage) $('#privacy').innerHTML = th('nostorage');
+  setDraftStatus(draftKey);
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-lang]'); if (b) setLanguage(b.dataset.lang); });
+$('#langsel').addEventListener('change', (e) => setLanguage(e.target.value));
+
 const steps = ['intro', 'venture', 'you', ...ITEMS.map((_, i) => 'q' + i), 'result', 'send'];
 let cur = 0;
 const el = (n) => document.querySelector(`[data-step="${n}"]`);
@@ -56,20 +77,25 @@ const ID_RE = /^[A-Za-z0-9_-]{1,20}$/;
 const cleanId = (s) => (typeof s === 'string' && ID_RE.test(s.trim()) ? s.trim() : '');
 const capPrefillId = (s) => { if (typeof s !== 'string') return ''; const t = s.trim(); return /^[A-Za-z0-9_-]+$/.test(t) ? t.slice(0, 20) : ''; };
 const stepOk = (n) => n === 'venture' ? val('#f-name') && val('#f-place') && (!val('#f-id') || ID_RE.test(val('#f-id'))) : n === 'you' ? val('#f-by') && contactOk() : true;
-const stepMsg = (n) => n === 'venture' ? (val('#f-id') && !ID_RE.test(val('#f-id')) ? 'Venture ID can only use letters, numbers, - and _ (max 20 characters).' : 'Add the venture name and place to continue.') : n === 'you' ? 'Add your name and an email address or mobile number to continue.' : '';
+const stepMsg = (n) => n === 'venture' ? (val('#f-id') && !ID_RE.test(val('#f-id')) ? t('msg.id') : t('msg.venture')) : n === 'you' ? t('msg.you') : '';
+const nextLabel = () => {
+  const n = steps[cur], isQ = /^q\d+$/.test(n);
+  return cur === 0 ? t('btn.start') : isQ && ans[ITEMS[Number(n.slice(1))].code] === undefined ? t('btn.skip') : n === 'result' ? t('btn.toSend') : t('btn.next');
+};
 
-function show(i) {
+function show(i, { keepFocus = false } = {}) {
   cur = Math.max(0, Math.min(steps.length - 1, i));
   steps.forEach((n, k) => (el(n).hidden = k !== cur));
   const n = steps[cur], isQ = /^q\d+$/.test(n), qn = isQ ? Number(n.slice(1)) + 1 : 0;
   $('#prog').hidden = cur === 0;
-  $('#progtext').textContent = isQ ? `Question ${qn} of 17` : n === 'result' ? 'Your result' : n === 'send' ? 'Send' : 'About you and your venture';
+  $('#progtext').textContent = isQ ? t('prog.q', { n: qn }) : n === 'result' ? t('prog.result') : n === 'send' ? t('prog.send') : t('prog.about');
   $('#progbar').style.width = Math.round((cur / (steps.length - 1)) * 100) + '%';
   $('#back').style.visibility = cur === 0 ? 'hidden' : 'visible';
   $('#next').style.display = n === 'send' ? 'none' : '';
-  $('#next').textContent = cur === 0 ? 'Start →' : isQ && ans[ITEMS[qn - 1].code] === undefined ? 'Skip for now →' : n === 'result' ? 'Continue to send →' : 'Next →';
+  $('#next').textContent = nextLabel();
   $('#navmsg').textContent = '';
-  if (n === 'result') update();
+  if (n === 'result' || n === 'send') update();
+  if (keepFocus) return;
   window.scrollTo(0, 0); const h = el(n).querySelector('h1,h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
 }
 $('#next').onclick = () => { const n = steps[cur]; if (!stepOk(n)) { $('#navmsg').textContent = stepMsg(n); return; } show(cur + 1); };
@@ -77,16 +103,18 @@ $('#back').onclick = () => show(cur - 1);
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input:not([type=checkbox]):not([type=radio])')) { e.preventDefault(); $('#next').click(); } });
 
 document.addEventListener('change', (e) => {
+  if (e.target.id === 'langsel') return;
   if (e.target.matches('.ladder input')) {
     ans[e.target.name] = Number(e.target.value);
     e.target.closest('.ladder').querySelectorAll('.opt').forEach((o) => o.classList.toggle('sel', o.querySelector('input').checked));
-    $('#next').textContent = 'Next →';
+    $('#next').textContent = nextLabel();
   }
   if (e.target.id !== 'f-consent') saveDraft();
   updateOptionHints();
   update();
 });
 document.addEventListener('input', (e) => {
+  if (e.target.id === 'langsel') return;
   if (e.target.id !== 'f-consent') saveDraft();
   update();
 });
@@ -97,12 +125,13 @@ function draw(r) {
   const small = narrow();
   const W = small ? 360 : 520, H = small ? 360 : 400, m = { l: 36, r: 10, t: 10, b: 36 };
   const x = (v) => m.l + (v / 130) * (W - m.l - m.r), y = (v) => H - m.b - (v / 10) * (H - m.t - m.b);
-  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Your position on the portfolio map"><line x1="${x(85)}" x2="${x(85)}" y1="${y(0)}" y2="${y(10)}" stroke="currentColor" stroke-dasharray="4" opacity=".4"/><line x1="${x(0)}" x2="${x(130)}" y1="${y(7)}" y2="${y(7)}" stroke="currentColor" stroke-dasharray="4" opacity=".4"/>`;
-  s += `<text class="q" x="${x(2)}" y="${y(9.5)}">Promising Concept</text><text class="q" x="${x(128)}" y="${y(9.5)}" text-anchor="end">Rising Star</text><text class="q" x="${x(2)}" y="${y(.4)}">Niche Opportunity</text><text class="q" x="${x(128)}" y="${y(.4)}" text-anchor="end">Safe Play</text>`;
+  const q = (k) => esc(t('quad.' + k));
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('map.aria'))}"><line x1="${x(85)}" x2="${x(85)}" y1="${y(0)}" y2="${y(10)}" stroke="currentColor" stroke-dasharray="4" opacity=".4"/><line x1="${x(0)}" x2="${x(130)}" y1="${y(7)}" y2="${y(7)}" stroke="currentColor" stroke-dasharray="4" opacity=".4"/>`;
+  s += `<text class="q" x="${x(2)}" y="${y(9.5)}">${q('promising_concept')}</text><text class="q" x="${x(128)}" y="${y(9.5)}" text-anchor="end">${q('rising_star')}</text><text class="q" x="${x(2)}" y="${y(.4)}">${q('niche')}</text><text class="q" x="${x(128)}" y="${y(.4)}" text-anchor="end">${q('safe_play')}</text>`;
   for (let i = 0; i <= 130; i += small ? 20 : 10) s += `<text x="${x(i)}" y="${H - m.b + 14}" text-anchor="middle">${i}</text>`;
   for (let i = 0; i <= 10; i += 2) s += `<text x="${m.l - 6}" y="${y(i) + 4}" text-anchor="end">${i}</text>`;
-  s += `<text x="${(m.l + W - m.r) / 2}" y="${H - 4}" text-anchor="middle">Evidence (0–130) →</text><text transform="rotate(-90)" x="${-(H - m.b) / 2}" y="11" text-anchor="middle">Size of the prize (0–10) →</text>`;
-  if (r.quadrant) s += `<circle class="dot" cx="${x(r.rr)}" cy="${y(r.ov)}" r="9" fill="${COL[r.quadrant]}"/><text x="${x(r.rr) + (r.rr > 90 ? -13 : 13)}" y="${y(r.ov) - 12}" text-anchor="${r.rr > 90 ? 'end' : 'start'}"><tspan font-weight="700">You are here</tspan></text>`;
+  s += `<text x="${(m.l + W - m.r) / 2}" y="${H - 4}" text-anchor="middle">${esc(t('map.x'))}</text><text transform="rotate(-90)" x="${-(H - m.b) / 2}" y="11" text-anchor="middle">${esc(t('map.y'))}</text>`;
+  if (r.quadrant) s += `<circle class="dot" cx="${x(r.rr)}" cy="${y(r.ov)}" r="9" fill="${COL[r.quadrant]}"/><text x="${x(r.rr) + (r.rr > 90 ? -13 : 13)}" y="${y(r.ov) + (r.ov >= 8.5 ? 36 : -12)}" text-anchor="${r.rr > 90 ? 'end' : 'start'}"><tspan font-weight="700">${esc(t('map.here'))}</tspan></text>`;
   $('#map').innerHTML = s + '</svg>';
 }
 const ready = () => val('#f-name') && val('#f-place') && (!val('#f-id') || ID_RE.test(val('#f-id'))) && val('#f-by') && contactOk() && $('#f-consent').checked;
@@ -110,10 +139,11 @@ function submission() {
   const nowIso = new Date().toISOString();
   const co = val('#f-co').split(',').map((s) => s.trim()).filter(Boolean);
   const hh = /^\d{1,6}$/.test(val('#f-hh')) ? val('#f-hh') : '';
-  return { kind: 'ark-venture-submission', v: 1, created: nowIso.slice(0, 10), submittedAt: nowIso,
+  return { kind: 'ark-venture-submission', v: 1, created: nowIso.slice(0, 10), submittedAt: nowIso, lang: L.get(),
     venture: { id: cleanId(val('#f-id')), name: val('#f-name'), place: val('#f-place'), type: val('#f-type'), stage: val('#f-stage'), households: hh },
     member: { name: val('#f-by'), contact: val('#f-email'), others: co, coach: val('#f-coach') }, scores: { ...ans }, note: val('#f-note'), consent: true };
 }
+// The email is read by ARK staff, so its summary stays in English whatever language the group used.
 const cleanSummary = (t) => String(t ?? '').replace(/[{}]/g, '').replace(/[\r\n]+/g, ' ');
 function mailBody(sub) {
   const res = E.readiness(sub.scores);
@@ -123,36 +153,37 @@ function mailBody(sub) {
   const summary = [
     `Venture: ${cleanSummary(sub.venture.name)} (${cleanSummary(sub.venture.place)})`,
     `Answered by: ${cleanSummary(sub.member.name)}, ${cleanSummary(sub.member.contact)}`,
-    resultLine
+    resultLine,
+    `Language: ${L.name(sub.lang)}`
   ].join('\n');
   return 'Hello ARK,\n\n' + summary + '\n\nPlease do not edit the text between the lines.\n\n-----\n' + JSON.stringify(sub) + '\n-----\n';
 }
 function update() {
   const r = E.readiness(ans), q = r.quadrant;
   const miss = r.unanswered.length + (r.ov === null ? 1 : 0);
-  $('#result').innerHTML = q ? `<b class="q-${q}">${esc(r.quadrantName)}</b> · Evidence ${r.rr}/130 · Size of the prize ${r.ov}/10<br>${esc(r.advice)}` : `${r.answered} of 17 answered. Answer the size of the prize and all 13 Desirability, Viability, Feasibility and Adaptability questions (${miss} still needed) to see where you sit.`;
+  $('#result').innerHTML = q ? `<b class="q-${q}">${esc(t('quad.' + q))}</b> · ${esc(t('result.line', { rr: r.rr, ov: r.ov }))}<br>${esc(t('advice.' + q))}` : esc(t('result.need', { a: r.answered, m: miss }));
   draw(r);
-  $('#gaps').innerHTML = r.gaps.length ? `<h3>Where your evidence is thinnest</h3><ul>${r.gaps.map((g) => `<li><b>${g.code} ${esc(g.label)}</b> (${g.score}): ${esc(g.action)}</li>`).join('')}</ul>` : '';
+  $('#gaps').innerHTML = r.gaps.length ? `<h3>${esc(t('gaps.h3'))}</h3><ul>${r.gaps.map((g) => `<li><b>${g.code} ${esc(t(g.code + '.title'))}</b> (${g.score}): ${esc(t(g.code + '.action'))}</li>`).join('')}</ul>` : '';
   const todo = ITEMS.map((it, i) => [it, i]).filter(([it]) => ans[it.code] === undefined);
-  $('#missing').innerHTML = todo.length ? `<h3>Not answered yet</h3>${todo.map(([it, i]) => `<div class="rv"><span>${it.code} ${esc(it.label)}</span><button data-go="q${i}">Answer</button></div>`).join('')}` : '';
-  $('#review').innerHTML = ITEMS.map((it, i) => ans[it.code] === undefined ? '' : `<div class="rv"><span>${it.code} ${esc(it.label)}</span><b>${ans[it.code]}</b><button data-go="q${i}">Change</button></div>`).join('');
+  $('#missing').innerHTML = todo.length ? `<h3>${esc(t('missing.h3'))}</h3>${todo.map(([it, i]) => `<div class="rv"><span>${it.code} ${esc(t(it.code + '.title'))}</span><button data-go="q${i}">${esc(t('btn.answer'))}</button></div>`).join('')}` : '';
+  $('#review').innerHTML = ITEMS.map((it, i) => ans[it.code] === undefined ? '' : `<div class="rv"><span>${it.code} ${esc(t(it.code + '.title'))}</span><b>${ans[it.code]}</b><button data-go="q${i}">${esc(t('btn.change'))}</button></div>`).join('');
   const ok = ready(), m = $('#mail'); m.classList.toggle('off', !ok); $('#copy').disabled = !ok;
   if (ok) {
     const s = submission(); let note = '';
     const mk = (sub) => 'mailto:' + encodeURIComponent(ARK_TO).replace('%40', '@') + '?subject=' + encodeURIComponent('Venture self-assessment: ' + s.venture.name) + '&body=' + encodeURIComponent(mailBody(sub));
     let href = mk(s);
-    if (href.length > 6000) { href = mk({ ...s, note: '' }); note = ' (your long evidence note was left out because the email was too long; add it in the email before you send.)'; }
+    if (href.length > 6000) { href = mk({ ...s, note: '' }); note = ' ' + t('send.longnote'); }
     m.href = href; m.dataset.note = note;
   } else m.removeAttribute('href');
-  if (steps[cur] === 'send') $('#msg').textContent = ok ? '' : 'Tick the box above to send.' + (todo.length ? ` (${todo.length} ${todo.length === 1 ? 'question is' : 'questions are'} still unanswered; you can go back, or send as is.)` : '');
+  if (steps[cur] === 'send') $('#msg').textContent = ok ? '' : t('send.tick') + (todo.length ? ' ' + (todo.length === 1 ? t('send.left1') : t('send.leftN', { n: todo.length })) : '');
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) show(steps.indexOf(b.dataset.go)); });
-$('#mail').onclick = () => { $('#msg').textContent = 'Your email app should open with your answers filled in.' + (ARK_TO ? '' : ' Add the email address of your ARK coach or the ARK staff member who asked you,') + ' then press Send.' + ($('#mail').dataset.note || ''); };
+$('#mail').onclick = () => { $('#msg').textContent = t('send.opened') + ($('#mail').dataset.note || ''); };
 $('#copy').onclick = async () => {
   if (!ready()) return;
-  const t = mailBody(submission());
-  try { await navigator.clipboard.writeText(t); $('#msg').textContent = 'Copied. Paste it into a text, Messenger or Viber message to your ARK coach. Send all of it, including the part between the lines.'; }
-  catch (e) { window.prompt('Copy this text and send it to your ARK coach:', t); }
+  const text = mailBody(submission());
+  try { await navigator.clipboard.writeText(text); $('#msg').textContent = t('send.copied'); }
+  catch (e) { window.prompt(t('send.prompt'), text); }
 };
 // ---- Prefill & local browser autosave (never saves consent) ----
 const FIELD_MAP = [
@@ -194,20 +225,20 @@ function readPrefill() {
 const PREFILL_DATA = readPrefill();
 const STORE_KEY = PREFILL_DATA.id ? 'ark-venture-form-v1:' + PREFILL_DATA.id.toLowerCase() : 'ark-venture-form-v1';
 window.addEventListener('hashchange', () => window.location.reload());
-$('#how').innerHTML = ARK_TO ? `Your answers go to Jason Pechardo for ARK at <b>${esc(ARK_TO)}</b>. Tap "Send by email" to open your email app with your answers filled in, then press Send.` : 'Send your answers to your ARK coach or the ARK staff member who asked you to fill this in. "Send by email" opens your email app with the answers filled in; add their address and press Send. No email? Copy the answers and send them by text or chat. Either way it is a few kilobytes of text.';
 function applyPrefill() {
   if (PREFILL_DATA.id) $('#f-id').value = PREFILL_DATA.id;
   if (PREFILL_DATA.name) $('#f-name').value = PREFILL_DATA.name;
   if (PREFILL_DATA.place) $('#f-place').value = PREFILL_DATA.place;
   updateOptionHints();
 }
-const setDraftStatus = (t) => { const s = $('#draftstatus'); if (s) s.textContent = t; };
-let canStore = false;
+// The status line keeps its key, so it can be shown again in another language.
+function setDraftStatus(key) { draftKey = key; const s = $('#draftstatus'); if (s) s.textContent = key ? t(key) : ''; }
+let canStore = false, noStorage = false;
 function markNoStorage() {
-  canStore = false;
+  canStore = false; noStorage = true;
   setDraftStatus('');
   const p = $('#privacy');
-  if (p) p.innerHTML = '<b>Privacy:</b> Browser storage is unavailable here, so answers are only kept while this page stays open. Nothing is sent until you choose to send your answers to ARK at the end.';
+  if (p) p.innerHTML = th('nostorage');
 }
 function probeStorage() {
   try {
@@ -223,7 +254,7 @@ function saveDraft() {
     const fields = {};
     for (const [k, id] of FIELD_MAP) fields[k] = $(id).value;
     window.localStorage.setItem(STORE_KEY, JSON.stringify({ v: 1, fields, scores: { ...ans } }));
-    setDraftStatus('Answers saved on this device.');
+    setDraftStatus('draft.saved');
   } catch (e) { markNoStorage(); }
 }
 function restoreDraft() {
@@ -269,10 +300,10 @@ function restoreDraft() {
   }
   $('#f-consent').checked = false;
   updateOptionHints();
-  if (restored && canStore) setDraftStatus('Saved answers restored.');
+  if (restored && canStore) setDraftStatus('draft.restored');
 }
 $('#clear').onclick = () => {
-  if (!confirm('Clear all your answers from this form and this device?')) return;
+  if (!confirm(t('clear.confirm'))) return;
   for (const [, id] of FIELD_MAP) $(id).value = '';
   for (const k of Object.keys(ans)) delete ans[k];
   $('#f-consent').checked = false;
@@ -292,6 +323,7 @@ $('#clear').onclick = () => {
   update();
 };
 
+applyLanguage();
 applyPrefill();
 canStore = probeStorage();
 if (!canStore) markNoStorage();

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#fe5760">
+  <title>ARK Venture Portfolio Map · Paper version</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body class="paperpage">
+<div class="wrap"><main class="paper">
+<div class="noprint paperbar"><a class="btn" href="./" data-t="paper.back"></a><select id="langsel" class="langsel" data-ta="lang.label"></select><button id="print" type="button" class="primary" data-t="paper.print"></button></div>
+<p id="langnote" class="langnote" hidden></p>
+<p class="noprint small muted" data-t="paper.tip"></p>
+<div class="paperhead"><span class="logotile"><img src="logo.svg" alt="ARK" width="74" height="30"></span><h1 data-t="paper.title"></h1></div>
+<p class="small" data-t="paper.lead"></p>
+<div id="sheet"></div>
+</main></div>
+<script src="lang/en.js"></script>
+<script src="lang/fil.js"></script>
+<script src="lang/ceb.js"></script>
+<script src="lang/ilo.js"></script>
+<script src="i18n.js"></script>
+<script src="scoring.js"></script>
+<script src="data.js"></script>
+<script src="paper.js"></script>
+</body>
+</html>

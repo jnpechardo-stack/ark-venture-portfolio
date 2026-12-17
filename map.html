@@ -15,17 +15,19 @@
   <link rel="stylesheet" href="theme.css">
 </head>
 <body>
-<header class="top"><div class="logo" aria-label="ARK">ARK</div><div class="sub">Venture Portfolio Map</div></header>
+<header class="top"><img class="logo" src="logo.svg" alt="ARK" width="98" height="40"><div class="sub">Venture Portfolio Map</div></header>
 <div class="wrap"><main class="wide">
 <nav class="switcher" aria-label="App section"><a href="./">Questionnaire</a><a href="map.html" class="on" aria-current="page">Portfolio map</a></nav>
 <div class="eyebrow">For ARK staff · stays on this device</div>
 <h1>Portfolio map</h1>
 <p class="muted small">Each dot is one graduate venture: how big the prize is for member families (higher on the map) and how much real evidence shows it will work (further right). Adapted from the <i>Invincible Company</i> scorecard (Osterwalder, Pigneur, Etiemble &amp; Smith, 2020). Data is kept on this device only: no server, no cloud, no tracking.</p>
+<p class="actions"><button id="reportBtn" type="button">Funder report (one page, print or save as PDF)</button></p>
 <div id="status" class="banner" role="alert" hidden></div>
 <nav id="tabs" class="switcher sub" aria-label="Portfolio views"><button type="button" data-tab="map" class="on">Map</button><button type="button" data-tab="invest">Where to invest</button><button type="button" data-tab="members">By person</button><button type="button" data-tab="score">Ventures</button><button type="button" data-tab="table">Table</button><button type="button" data-tab="import">Data &amp; links</button></nav>
 <div id="filters" class="filters"><label>Scored by <select id="who"><option value="">All</option></select></label>
 <label>Scores <select id="scoreFilter"><option value="all">All</option><option value="self">Self-reported</option><option value="verified">Checked by ARK</option></select></label>
 <label>Show <select id="mode"><option value="avg">Average of assessments</option><option value="latest">Latest assessment</option></select></label>
+<label>Show movement <select id="move"><option value="off">Off</option><option value="prev">Since previous scoring</option><option value="first">Since first scoring</option></select></label>
 <label>Export <button id="csv" type="button">Download CSV</button></label></div>
 <section id="map"><div id="chartwrap"></div><aside id="legend"></aside></section>
 <section id="invest" hidden></section>
@@ -33,6 +35,7 @@
 <section id="score" hidden></section>
 <section id="table" class="scroll" hidden></section>
 <section id="import" hidden></section>
+<section id="report" class="report" hidden></section>
 <p class="actions"><button id="install" type="button" hidden>Install this app</button></p><p class="small muted" id="ioshint" hidden>To install on iPhone or iPad: open in Safari, tap Share, then Add to Home Screen.</p>
 <footer class="footer">Evidence first · ARK Venture Portfolio Map<br><span class="small">Prototype by Jason Pechardo, proposed to ARK Solves. Not an official ARK product.</span></footer>
 </main></div>

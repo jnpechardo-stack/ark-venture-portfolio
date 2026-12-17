@@ -15,63 +15,72 @@
   <link rel="stylesheet" href="theme.css">
 </head>
 <body>
-<header class="top"><div class="logo" aria-label="ARK">ARK</div><div class="sub">Venture Portfolio Map</div></header>
+<header class="top"><img class="logo" src="logo.svg" alt="ARK" width="98" height="40"><div class="sub" data-t="app.sub"></div></header>
 <div class="wrap"><main class="card-col">
-<nav class="switcher" aria-label="App section"><a href="./" class="on" aria-current="page">Questionnaire</a><a href="map.html">Portfolio map</a></nav>
-<div id="topbar"><span id="draftstatus" class="muted small"></span><button id="clear" type="button" class="linkbtn">Clear my answers</button></div>
+<nav class="switcher" aria-label="App section"><a href="./" class="on" aria-current="page" data-t="nav.form"></a><a href="map.html" data-t="nav.map"></a></nav>
+<div id="topbar"><select id="langsel" class="langsel" data-ta="lang.label"></select><span id="draftstatus" class="muted small"></span><button id="clear" type="button" class="linkbtn" data-t="top.clear"></button></div>
+<p id="langnote" class="langnote" hidden></p>
 <div id="prog" hidden><div id="progtext" class="muted small"></div><div class="bar"><i id="progbar"></i></div></div>
 
 <section class="step" data-step="intro">
-<div class="eyebrow">ARK graduate ventures</div><h1>Venture self-assessment</h1>
-<p>Answer 17 short questions about your group's venture and see where it sits on ARK's venture portfolio map. It takes about 15 minutes. You can fill it in with your ARK coach, and you can go back and change any answer.</p>
-<p><b>How scoring works.</b> For each statement, pick the line that is true for your venture <b>today</b>. Each line is worth a score from 0 to 10. Score the <b>evidence you have</b> (sales, receipts, orders, written agreements), not what you plan to do. A low score is useful: it shows where to work next.</p>
-<p><b>Where this comes from.</b> The questions are adapted from the <i>Invincible Company</i> scorecard by Osterwalder, Pigneur, Etiemble and Smith (2020), a tool companies use to manage a portfolio of new ventures. It asks two things: how big the prize is, and how much real evidence shows the venture will work, from buyers, money, the group's ability to deliver, and local conditions. We reworded it for ARK graduate ventures.</p>
-<p class="notice" id="privacy"><b>Your answers stay on this device.</b> There is no account, no database and no tracking. Answers are saved only in this browser until you clear them (clear them on a shared phone). Nothing leaves your device until you choose to send it at the end, as one short email or text.</p>
-<p class="notice"><b>Light on data.</b> The whole app is about 125 KB, smaller than a single phone photo, and uses no extra fonts or images to download. After the first visit it works offline, so it does not need a signal or a data plan in the field. We built it this way on purpose: data centres take land, power and water, so the app keeps data small and on your own device.</p>
-<p class="actions"><button id="install" type="button" hidden>Install this app</button></p><p class="small muted" id="ioshint" hidden>To install on iPhone or iPad: open in Safari, tap Share, then Add to Home Screen.</p>
+<div class="eyebrow" data-t="intro.eyebrow"></div><h1 data-t="intro.h1"></h1>
+<div class="langpick" role="group" aria-labelledby="pickh"><p id="pickh" class="small" data-t="intro.pick"></p><div id="langbtns" class="langbtns"></div></div>
+<p data-t="intro.p1"></p>
+<p data-th="intro.how"></p>
+<p data-th="intro.again"></p>
+<p class="actions"><a id="paperlink" class="btn" href="paper.html" data-t="intro.paper"></a></p><p class="small muted" data-t="intro.paperhint"></p>
+<p data-th="intro.src"></p>
+<p class="notice" id="privacy" data-th="intro.privacy"></p>
+<p class="notice" data-th="intro.light"></p>
+<p class="actions"><button id="install" type="button" hidden data-t="install"></button></p><p class="small muted" id="ioshint" hidden data-t="ioshint"></p>
 </section>
 
 <section class="step" data-step="venture" hidden>
-<h2>About your venture</h2>
+<h2 data-t="venture.h2"></h2>
 <div class="grid2">
-<label>Venture name *<input id="f-name" maxlength="120"></label>
-<label>Place (barangay, municipality, province) *<input id="f-place" maxlength="120"></label>
-<label>Venture ID (only if ARK gave you one)<input id="f-id" maxlength="20" pattern="[A-Za-z0-9_-]*"></label>
-<div class="field"><label>Type of venture<select id="f-type"></select></label><p class="hint muted small" id="h-type"></p><details class="helplist" id="d-type"><summary>What do these mean?</summary></details></div>
-<div class="field"><label>Stage<select id="f-stage"></select></label><p class="hint muted small" id="h-stage"></p><details class="helplist" id="d-stage"><summary>What do these mean?</summary></details></div>
-<label>Member households involved<input id="f-hh" type="number" min="0" max="100000" inputmode="numeric"></label>
+<label><span data-t="f.name"></span><input id="f-name" maxlength="120"></label>
+<label><span data-t="f.place"></span><input id="f-place" maxlength="120"></label>
+<label><span data-t="f.id"></span><input id="f-id" maxlength="20" pattern="[A-Za-z0-9_-]*"></label>
+<div class="field"><label><span data-t="f.type"></span><select id="f-type"></select></label><p class="hint muted small" id="h-type"></p><details class="helplist" id="d-type"><summary data-t="help.sum"></summary></details></div>
+<div class="field"><label><span data-t="f.stage"></span><select id="f-stage"></select></label><p class="hint muted small" id="h-stage"></p><details class="helplist" id="d-stage"><summary data-t="help.sum"></summary></details></div>
+<label><span data-t="f.hh"></span><input id="f-hh" type="number" min="0" max="100000" inputmode="numeric"></label>
 </div></section>
 
 <section class="step" data-step="you" hidden>
-<h2>About you</h2>
+<h2 data-t="you.h2"></h2>
 <div class="grid2">
-<label>Your name *<input id="f-by" maxlength="120" autocomplete="name"></label>
-<label>Email or mobile number *<input id="f-email" maxlength="120"></label>
-<label>Other members who answered with you (names, comma-separated)<input id="f-co" maxlength="300"></label>
-<label>ARK coach (if any)<input id="f-coach" maxlength="120"></label>
+<label><span data-t="f.by"></span><input id="f-by" maxlength="120" autocomplete="name"></label>
+<label><span data-t="f.email"></span><input id="f-email" maxlength="120"></label>
+<label><span data-t="f.co"></span><input id="f-co" maxlength="300"></label>
+<label><span data-t="f.coach"></span><input id="f-coach" maxlength="120"></label>
 </div></section>
 
 <div id="qs"></div>
 
 <section class="step" data-step="result" hidden>
-<h2>Where you sit</h2>
+<h2 data-t="result.h2"></h2>
 <div id="result" class="card" aria-live="polite"></div><div id="map"></div><div id="gaps"></div><div id="missing"></div>
-<h3>Your answers</h3><div id="review"></div>
-<label>What are your scores based on? (optional, helps ARK)<textarea id="f-note" rows="3" maxlength="1500"></textarea></label>
+<h3 data-t="review.h3"></h3><div id="review"></div>
+<label><span data-t="f.note"></span><textarea id="f-note" rows="3" maxlength="1500"></textarea></label>
 </section>
 
 <section class="step" data-step="send" hidden>
-<h2>Send to ARK</h2>
-<label class="check"><input type="checkbox" id="f-consent"> I agree that ARK may keep these details and scores to review its graduate ventures. *</label>
-<p class="actions"><a id="mail" class="btn primary off" role="button">Send by email</a><button id="copy" type="button" disabled>Copy answers to send by text or chat</button></p>
+<h2 data-t="send.h2"></h2>
+<label class="check"><input type="checkbox" id="f-consent"> <span data-t="send.consent"></span></label>
+<p class="actions"><a id="mail" class="btn primary off" role="button" data-t="send.mail"></a><button id="copy" type="button" disabled data-t="send.copy"></button></p>
 <p id="msg" class="muted"></p><p class="muted" id="how"></p>
-<p class="muted small">For portfolio review only. Scores are self-reported and ARK will check them with you. Method adapted from the <i>Invincible Company</i> scorecard: Osterwalder, Pigneur, Etiemble &amp; Smith, <i>The Invincible Company</i> (2020).</p>
+<p class="muted small" data-th="send.foot"></p>
 </section>
 
-<nav id="nav"><button id="back" type="button">← Back</button><span id="navmsg" class="muted small"></span><button id="next" type="button" class="primary">Start →</button></nav>
+<nav id="nav"><button id="back" type="button" data-t="btn.back"></button><span id="navmsg" class="muted small"></span><button id="next" type="button" class="primary"></button></nav>
 
-<footer class="footer">Evidence first · ARK Venture Portfolio Map<br><span class="small">Prototype by Jason Pechardo, proposed to ARK Solves. Not an official ARK product.</span></footer>
+<footer class="footer"><span data-t="foot.a"></span><br><span class="small" data-t="foot.b"></span></footer>
 </main></div>
+<script src="lang/en.js"></script>
+<script src="lang/fil.js"></script>
+<script src="lang/ceb.js"></script>
+<script src="lang/ilo.js"></script>
+<script src="i18n.js"></script>
 <script src="scoring.js"></script>
 <script src="data.js"></script>
 <script src="form.js"></script>

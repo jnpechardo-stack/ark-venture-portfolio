@@ -1,8 +1,8 @@
 :root{--cream:#fbf8f9;--blush:#fde6e7;--blush-deep:#f5c7ca;--cocoa:#1d2623;--cocoa-deep:#1d2623;--gold:#d63f49;--gold-soft:#fe5760;--line:#e3dde0;--short:#b3262f;--coral:#fe5760;
 --font-display:Rockwell,'Rockwell Nova','Roboto Slab',Bitter,Georgia,serif;--font-body:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
-/* ARK look: coral #fe5760 (sampled from arksolves.org), white, dark ink, slab-serif headings. System fonts only: nothing extra to download. */
+/* ARK look: coral #fe5760 (sampled from arksolves.org; the logo file Jason sent samples #f05a61 in sRGB), white, dark ink, slab-serif headings. System fonts only: nothing extra to download. */
 .top{background:var(--coral);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:14px}
-.top .logo{font:700 32px/1 var(--font-display);letter-spacing:.5px}.top .sub{font:600 15px/1.2 var(--font-display)}
+.top .logo{display:block;width:auto;height:40px;flex:none}.top .sub{font:600 15px/1.2 var(--font-display)}
 *,*::before,*::after{box-sizing:border-box}
 html,body{margin:0;padding:0;background:var(--cream);color:var(--cocoa);font:15px/1.5 var(--font-body);-webkit-text-size-adjust:100%;overflow-x:clip}
 [hidden]{display:none!important}
@@ -96,3 +96,51 @@ td button{min-height:36px;font-size:12px;padding:4px 10px;margin:0 4px 4px 0}
 h1[tabindex="-1"]:focus,h2[tabindex="-1"]:focus{outline:none}
 /* where to invest: heat table */
 .heat td.h0{background:#f9d4d6}.heat td.h1{background:#fbeccd}.heat td.h2{background:#dcecd6}
+
+/* languages */
+#topbar .langsel{width:auto;max-width:9.5em;min-height:36px;padding:4px 8px;margin:0;font-size:14px;flex:none}
+#topbar{flex-wrap:wrap}#draftstatus{order:3;flex-basis:100%;min-width:0;margin-top:-2px}#draftstatus:empty{display:none}
+.langnote{font-size:12.5px;line-height:1.35;background:#fff6d9;border:1px solid #e8d28c;border-radius:10px;padding:6px 10px;margin:0 0 10px}
+.langpick{margin:6px 0 14px}.langpick p{margin:0 0 6px;font-weight:700}
+.langbtns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:8px}
+.langbtns button{width:100%}.langbtns button.on{background:var(--cocoa);border-color:var(--cocoa);color:var(--cream)}
+.q .stmt,.q h2,.opt span,.lensintro,.rv span,#result,#gaps,.notice,p{overflow-wrap:break-word;hyphens:auto}
+
+/* paper version */
+.paper{max-width:760px;margin:0 auto}
+.paperbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.paperbar .langsel{width:auto;margin:0;flex:1 1 120px}
+.paperhead{display:flex;gap:12px;align-items:center;margin:8px 0 6px}.paperhead h1{font-size:22px;margin:0}.paperhead p{margin:2px 0 0}
+.logotile{display:inline-flex;background:var(--coral);padding:6px 9px;border-radius:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.logotile img{display:block;height:30px;width:auto}
+.paper h2{font-size:17px;margin:14px 0 4px}.paper h3{font-size:14.5px;margin:0 0 2px}.paper p{margin:3px 0}
+.pline{display:flex;gap:8px;align-items:flex-end;margin:9px 0 0;font-size:13px}.pline span{flex:none;max-width:60%}.pline i{flex:1;border-bottom:1px solid #000;min-height:18px}
+.pchoice{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0 0;font-size:13px}.pchoice>span:first-child{flex-basis:100%;font-weight:700}
+.pbox::before,.tick{content:'';display:inline-block;width:13px;height:13px;border:1.5px solid #000;border-radius:2px;margin-right:5px;vertical-align:-2px;flex:none}
+.pq{break-inside:avoid;page-break-inside:avoid;border-top:1px solid var(--line);padding:8px 0 4px}
+.pstmt{font:700 14px/1.3 var(--font-display)}
+.pladder{list-style:none;padding:0;margin:4px 0 0;display:grid;gap:3px}
+.pladder li{display:grid;grid-template-columns:16px 22px 1fr;gap:6px;align-items:start;font-size:12.5px;line-height:1.3}.pladder .tick{margin:2px 0 0}.pladder b{font-family:var(--font-display);text-align:right}
+.pladder .nm{font-weight:700}.pladder .ds{opacity:.75}
+.pscale{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:2px 14px;margin:8px 0;font-size:12px;line-height:1.3}.pscale dt{font-weight:700;display:inline}.pscale dd{display:inline;margin:0 0 0 4px}
+.pend{break-inside:avoid;margin-top:10px}.pconsent{display:flex;gap:6px;align-items:flex-start;margin:12px 0 6px!important;font-size:13px}
+@media print{
+  @page{size:A4;margin:12mm}
+  body.paperpage,body.reportpage{background:#fff;color:#000;font-size:11pt}
+  .paperpage .wrap,.reportpage .wrap{padding:0;min-height:0}
+  .noprint,.paperpage .langnote,.top,.footer,#install,#ioshint{display:none!important}
+  .paper .pq{border-color:#999}.pladder li{font-size:10pt}.paper p.small{font-size:9.5pt}
+}
+
+/* staff map: movement, history and funder report */
+.arrow{stroke:var(--cocoa-deep);stroke-width:1.6;fill:none;opacity:.8}.arrowhead{fill:var(--cocoa-deep);opacity:.8}.ghost{fill:none;stroke:var(--cocoa-deep);stroke-width:1.2;stroke-dasharray:2 2;opacity:.7}
+.mv-up{color:#44702F;font-weight:700}.mv-down{color:var(--short);font-weight:700}
+.report{max-width:760px}.report h1{font-size:24px}.report h2{font-size:16px;margin:12px 0 4px}.report ul{margin:4px 0;padding-left:20px}
+.report .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:8px;margin:8px 0}.report .kpis div{background:var(--blush);border:1px solid var(--blush-deep);border-radius:10px;padding:6px 10px}.report .kpis b{display:block;font:700 22px/1.1 var(--font-display)}
+.report .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}
+.report .rmap{max-width:560px}
+@media print{
+  body.report-open .top,body.report-open .switcher,body.report-open #filters,body.report-open .footer,body.report-open h1:not(.rh1),body.report-open main>.eyebrow,body.report-open main>p.muted,body.report-open .actions,body.report-open #status{display:none!important}
+  body.report-open{background:#fff}body.report-open .wrap{padding:0;min-height:0}.report .rkey{columns:2;column-gap:18px;font-size:8.5pt}
+  .report{font-size:9.5pt;line-height:1.35}.report .kpis{margin:4px 0}.report .kpis div{border-color:#999;background:#fff;padding:3px 8px}.report .kpis b{font-size:15pt}
+  .report .rmap{max-width:112mm}.report h2{font-size:12pt;margin:7px 0 2px}.report ul,.report ol{margin:2px 0}.report .stance li{display:inline;margin-right:12px}.report .stance{padding:0}
+  .report .paperhead h1{font-size:17pt}
+}
