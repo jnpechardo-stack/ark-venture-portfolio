@@ -18,7 +18,7 @@ Prototype by Jason Pechardo, proposed to ARK Solves. Not an official ARK product
 
 ## Change it
 - Wording and score examples: `data.js`. Scoring rules, labels and next steps: `scoring.js`. Look: `theme.css`.
-- Submissions go to nobody by default: the email opens with an empty "To" line. When ARK names an address, set `ARK_TO` in `form.js`.
+- Submissions go to `ARK_TO` in `form.js` (Jason's address until ARK names its own).
 - After changing any app file, run `node test/stamp.js`, or installed apps keep the old copy.
 - Test: `NODE_PATH=<folder with playwright-core>/node_modules node test/test.js`
 - Preview: `python3 -m http.server 8000`, then open http://localhost:8000

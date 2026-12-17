@@ -25,7 +25,7 @@ const server = http.createServer((req, res) => {
   ok('offline version matches the files (run: node test/stamp.js)', sw.includes(`'${require('./stamp.js').version()}'`));
   // ---------- nothing private in the published files ----------
   const all = published.filter((f) => /\.(html|js|css|webmanifest)$/.test(f)).map(read).join('\n') + read('README.md');
-  ok('no email address in published files', !/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.(com|ph|org)\b/.test(all));
+  ok('only the one send-to address in published files', !/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.(com|ph|org)\b/.test(all.replace(/jnpechardo@gmail\.com/g, '')));
   ok('no university wording in published files', !/\bUP\b/.test(all) && !/TTBDO|SIBOL|inventor|up\.edu|Fraunces|universit/i.test(all), (all.match(/.{30}(\bUP\b).{30}/) || all.match(/.{30}(TTBDO|SIBOL|inventor|up\.edu|Fraunces|universit).{30}/i) || [])[0]);
   ok('method credited to the Invincible Company scorecard', read('index.html').includes('Invincible Company') && read('map.html').includes('Invincible Company'));
   const bytes = published.reduce((t, f) => t + fs.statSync(path.join(ROOT, f)).size, 0);
@@ -52,7 +52,7 @@ const server = http.createServer((req, res) => {
   const f = await ctx.newPage();
   await f.goto(BASE + '#id=NEW-07&name=' + encodeURIComponent('<img src=x onerror=window.pwn=1>Garden') + '&place=' + encodeURIComponent('Brgy. Example, Capiz') + '&to=thief%40evil.example');
   ok('link: venture details filled in', await f.inputValue('#f-id') === 'NEW-07' && await f.inputValue('#f-place') === 'Brgy. Example, Capiz' && (await f.inputValue('#f-name')).includes('Garden'));
-  ok('link: cannot set a recipient', await f.evaluate(() => ARK_TO) === '' && await f.evaluate(() => !('to' in cleanLink({ to: 'thief@evil.example' }))));
+  ok('link: cannot set a recipient', await f.evaluate(() => ARK_TO) === 'jnpechardo@gmail.com' && await f.evaluate(() => !('to' in cleanLink({ to: 'thief@evil.example' }))));
   ok('button reads Send by email', (await f.textContent('#mail')).trim() === 'Send by email');
   ok('intro: says data stays on the device and is light', (await f.textContent('#privacy')).includes('stay on this device') && (await f.textContent('[data-step=intro]')).includes('Light on data'));
   await f.screenshot({ path: path.join(SHOTS, 'form-intro.png') }); await noOverflow(f, 'intro');
@@ -77,7 +77,7 @@ const server = http.createServer((req, res) => {
   ok('send: disabled before consent', await f.evaluate(() => document.querySelector('#mail').classList.contains('off') && !document.querySelector('#mail').hasAttribute('href')) && await f.isDisabled('#copy'));
   await f.check('#f-consent');
   const mailHref = await f.getAttribute('#mail', 'href');
-  ok('send: mail has no fixed recipient', mailHref.startsWith('mailto:?subject='), mailHref.slice(0, 60));
+  ok('send: mail goes to the fixed address', mailHref.startsWith('mailto:jnpechardo@gmail.com?subject='), mailHref.slice(0, 60));
   await f.click('#copy'); const copied = await f.evaluate(() => navigator.clipboard.readText());
   ok('send: copy gives the same text as the email', copied.startsWith('Hello ARK,') && copied.includes('"kind":"ark-venture-submission"'));
   const mailBody = new URL(mailHref).searchParams.get('body') || '';

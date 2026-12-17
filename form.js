@@ -1,8 +1,7 @@
 'use strict';
 // Questionnaire. Answers stay in this browser; nothing is sent unless the person sends it.
-// No fixed recipient yet: the email opens with the "To" line empty, and the person adds the ARK address
-// they were given. Set ARK_TO when ARK names one. Links cannot set or change the recipient.
-const ARK_TO = '';
+// Submissions go to this address (Jason's, until ARK names its own). Links cannot set or change it.
+const ARK_TO = 'jnpechardo@gmail.com';
 const E = window.Engine, $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const opt = (arr, blank) => (blank ? '<option value="">–</option>' : '') + arr.map((x) => `<option>${esc(x)}</option>`).join('');
@@ -195,7 +194,7 @@ function readPrefill() {
 const PREFILL_DATA = readPrefill();
 const STORE_KEY = PREFILL_DATA.id ? 'ark-venture-form-v1:' + PREFILL_DATA.id.toLowerCase() : 'ark-venture-form-v1';
 window.addEventListener('hashchange', () => window.location.reload());
-$('#how').innerHTML = ARK_TO ? `Your answers go to ARK at <b>${esc(ARK_TO)}</b>. Tap "Send by email" to open your email app with your answers filled in, then press Send.` : 'Send your answers to your ARK coach or the ARK staff member who asked you to fill this in. "Send by email" opens your email app with the answers filled in; add their address and press Send. No email? Copy the answers and send them by text or chat. Either way it is a few kilobytes of text.';
+$('#how').innerHTML = ARK_TO ? `Your answers go to Jason Pechardo for ARK at <b>${esc(ARK_TO)}</b>. Tap "Send by email" to open your email app with your answers filled in, then press Send.` : 'Send your answers to your ARK coach or the ARK staff member who asked you to fill this in. "Send by email" opens your email app with the answers filled in; add their address and press Send. No email? Copy the answers and send them by text or chat. Either way it is a few kilobytes of text.';
 function applyPrefill() {
   if (PREFILL_DATA.id) $('#f-id').value = PREFILL_DATA.id;
   if (PREFILL_DATA.name) $('#f-name').value = PREFILL_DATA.name;
